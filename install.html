@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ติดตั้ง FA Member Club เป็นแอป</title>
+<meta name="description" content="วิธีติดตั้ง FA Member Club ไว้บนหน้าจอมือถือ ทำครั้งเดียว เปิดใช้ได้เลย">
+<meta name="theme-color" content="#fbf9f5">
+
+<!-- ต้องมี manifest + sw ในหน้านี้ด้วย เบราว์เซอร์ถึงจะยอมเสนอปุ่มติดตั้งจริง -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FA Member">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+
+<!-- สไตล์เฉพาะหน้านี้ — ไม่แตะ style.css เพื่อไม่ให้กระทบหน้าที่ใช้งานอยู่ -->
+<style>
+  .hero { text-align: center; padding-top: 26px; }
+  .hero__icon {
+    width: 84px; height: 84px; border-radius: 20px; display: block; margin: 0 auto 14px;
+    box-shadow: var(--shadow); border: 1px solid var(--line);
+  }
+  .hero__h { font-size: 21px; font-weight: 700; margin: 0 0 6px; }
+  .hero__p { color: var(--ink-soft); font-size: 14px; margin: 0 auto; max-width: 420px; }
+
+  .dev {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--gold-bg); border: 1px solid var(--gold-soft); color: #7a6122;
+    border-radius: 999px; padding: 5px 13px; font-size: 12.5px; margin-bottom: 14px;
+  }
+  .dev__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex: none; }
+
+  .pick { display: flex; gap: 8px; margin: 26px 0 0; }
+  .pick button {
+    flex: 1; padding: 9px 6px; font: inherit; font-size: 13px; cursor: pointer;
+    background: #fff; color: var(--ink-soft);
+    border: 1px solid var(--line); border-radius: 10px;
+  }
+  .pick button.on { border-color: var(--gold); color: var(--gold); background: var(--gold-bg); font-weight: 600; }
+
+  .why { margin-top: 26px; }
+  .why li { margin-bottom: 7px; }
+  .why li:last-child { margin-bottom: 0; }
+
+  .foot { text-align: center; margin-top: 28px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar__in">
+    <div class="brand"><span class="brand__mark">FA Member Club</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <div class="hero">
+    <img class="hero__icon" src="icons/icon-192.png" alt="ไอคอนแอป FA Member Club">
+    <h1 class="hero__h">ติดตั้งไว้บนหน้าจอมือถือ</h1>
+    <p class="hero__p">ทำครั้งเดียว แล้วกดไอคอนเปิดได้เลย ไม่ต้องพิมพ์ลิงก์ทุกครั้ง<br>ไม่กินพื้นที่เครื่อง ไม่ต้องโหลดจาก App Store</p>
+  </div>
+
+  <!-- เตือนเมื่อเปิดค้างอยู่ใน LINE / Facebook — ติดตั้งจากในนั้นไม่ได้ -->
+  <div id="warnApp" class="note note--info hide" style="margin-top:22px"></div>
+
+  <div class="card" style="margin-top:22px">
+    <div id="devTag" class="dev hide"><span class="dev__dot"></span><span id="devTxt"></span></div>
+
+    <h2 id="stTitle" class="card__title" style="margin-top:0">วิธีติดตั้ง</h2>
+    <p id="stLead" class="card__hint"></p>
+
+    <!-- ปุ่มติดตั้งจริง — โผล่เฉพาะเครื่องที่เบราว์เซอร์ยอมให้เด้งเอง (Android / คอม) -->
+    <button id="btGo" class="btn btn--block hide">ติดตั้งเลย</button>
+
+    <ol id="stSteps" class="steps"></ol>
+
+    <div id="stNote" class="note note--info hide"></div>
+
+    <div class="btn-row">
+      <button id="btCopy" class="btn btn--plain btn--sm btn--block">คัดลอกลิงก์เข้าใช้งาน</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 class="card__title" style="margin-top:0">ใช้เครื่องอื่นอยู่? เลือกดูได้</h2>
+    <p class="card__hint" style="margin-bottom:0">เผื่อจะสอนคนอื่นต่อ กดดูขั้นตอนของเครื่องแบบอื่นได้เลย</p>
+    <div class="pick">
+      <button data-d="ios" type="button">iPhone / iPad</button>
+      <button data-d="android" type="button">Android</button>
+      <button data-d="pc" type="button">คอมพิวเตอร์</button>
+    </div>
+  </div>
+
+  <div class="card why">
+    <h2 class="card__title" style="margin-top:0">ติดตั้งแล้วได้อะไร</h2>
+    <ul style="margin:0; padding-left:20px; color:var(--ink-soft); font-size:14px">
+      <li>มีไอคอนอยู่หน้าจอ กดเปิดได้ทันทีเหมือนแอปทั่วไป</li>
+      <li>เปิดเร็วกว่า เพราะจำหน้าเว็บไว้ในเครื่องแล้ว</li>
+      <li>ไม่ต้องล็อกอินใหม่บ่อย ๆ จำไว้ให้ 30 วัน</li>
+      <li>เต็มจอ ไม่มีแถบที่อยู่เว็บมาบัง</li>
+    </ul>
+  </div>
+
+  <p class="foot"><a href="index.html">ข้ามไปเข้าใช้งานบนเว็บเลย &rsaquo;</a></p>
+
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  function el(id) { return document.getElementById(id); }
+  function show(n, yes) { if (n) n.classList[yes ? 'remove' : 'add']('hide'); }
+
+  var ua = navigator.userAgent;
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+           window.navigator.standalone === true;
+  }
+  function isIos()     { return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function isSafari()  { return /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|Line|FBAN|FBAV/.test(ua); }
+  function isAndroid() { return /Android/i.test(ua); }
+  function isEdge()    { return /Edg\//.test(ua); }
+  function isFirefox() { return /Firefox|FxiOS/i.test(ua); }
+  function inApp()     { return /Line|FBAN|FBAV|Instagram|Messenger/i.test(ua); }
+
+  // ลิงก์เข้าใช้งานจริง (ตัดชื่อไฟล์ install.html ออก เหลือโฟลเดอร์)
+  var APP_URL = location.origin + location.pathname.replace(/install\.html$/, '');
+
+  var deferredPrompt = null;
+  var manual = null;          // ผู้ใช้กดเลือกเครื่องเอง -> ไม่ต้องตรวจอัตโนมัติ
+
+  /* ---------- ชุดขั้นตอนแต่ละเครื่อง ---------- */
+  function planIos(auto) {
+    return {
+      dev: auto ? 'ตรวจพบ: iPhone / iPad (Safari)' : '',
+      title: 'ติดตั้งบน iPhone / iPad',
+      lead: 'ต้องเปิดหน้านี้ด้วย Safari เท่านั้น (ข้อกำหนดของ Apple)',
+      steps: [
+        'กดปุ่ม <b>แชร์</b> ที่แถบล่างของ Safari — รูปสี่เหลี่ยมมีลูกศรชี้ขึ้น',
+        'เลื่อนลงหา แล้วกด <b>เพิ่มไปที่หน้าจอโฮม</b> (Add to Home Screen)',
+        'กด <b>เพิ่ม</b> ที่มุมขวาบน',
+        'เสร็จแล้ว จะเห็นไอคอน <b>FA Member</b> อยู่บนหน้าจอ'
+      ],
+      note: 'ถ้าเปิดอยู่ใน Chrome บน iPhone จะไม่มีเมนูนี้ ให้คัดลอกลิงก์ข้างล่างไปเปิดใน Safari ก่อน'
+    };
+  }
+  function planIosWrong() {
+    return {
+      dev: 'ตรวจพบ: iPhone / iPad (ไม่ใช่ Safari)',
+      title: 'เปิดด้วย Safari ก่อน',
+      lead: 'บน iPhone/iPad ติดตั้งได้จาก Safari เท่านั้น เบราว์เซอร์อื่นทำไม่ได้',
+      steps: [
+        'กดปุ่ม <b>คัดลอกลิงก์เข้าใช้งาน</b> ข้างล่าง',
+        'เปิดแอป <b>Safari</b> แล้ววางลิงก์ในช่องที่อยู่เว็บ',
+        'กดปุ่ม <b>แชร์</b> ด้านล่าง แล้วเลือก <b>เพิ่มไปที่หน้าจอโฮม</b>'
+      ],
+      note: ''
+    };
+  }
+  function planAndroid(auto) {
+    return {
+      dev: auto ? 'ตรวจพบ: Android' : '',
+      title: 'ติดตั้งบน Android',
+      lead: 'ถ้ามีปุ่มสีทองข้างบน กดปุ่มเดียวจบเลยครับ ถ้าไม่มีให้ทำตามขั้นตอนนี้',
+      steps: [
+        'กดปุ่มเมนู <b>&#8942;</b> (จุด 3 จุด) มุมขวาบนของ Chrome',
+        'กด <b>ติดตั้งแอป</b> หรือ <b>เพิ่มลงในหน้าจอหลัก</b>',
+        'กด <b>ติดตั้ง</b> เพื่อยืนยัน'
+      ],
+      note: 'ถ้าหาเมนูไม่เจอ ให้เปิดหน้านี้ด้วย <b>Chrome</b> นะครับ'
+    };
+  }
+  function planPc(auto) {
+    var name = isEdge() ? 'Edge' : 'Chrome';
+    return {
+      dev: auto ? 'ตรวจพบ: คอมพิวเตอร์ (' + name + ')' : '',
+      title: 'ติดตั้งบนคอมพิวเตอร์',
+      lead: 'ใช้ได้กับ Chrome และ Edge (Firefox ยังไม่รองรับ)',
+      steps: [
+        'มองที่ <b>ช่องที่อยู่เว็บ</b> ด้านบน ขวาสุด จะมี<b>ไอคอนจอมีลูกศรลง</b> กดได้เลย',
+        'ไม่เห็นไอคอน? กดเมนู <b>&#8942;</b> มุมขวาบน &rarr; <b>แคสต์ บันทึก และแชร์</b> &rarr; <b>ติดตั้งหน้านี้เป็นแอป</b>',
+        'บน Edge กดเมนู <b>&#8943;</b> &rarr; <b>แอป</b> &rarr; <b>ติดตั้งไซต์นี้เป็นแอป</b>'
+      ],
+      note: ''
+    };
+  }
+  function planFirefox() {
+    return {
+      dev: 'ตรวจพบ: Firefox',
+      title: 'เบราว์เซอร์นี้ติดตั้งไม่ได้',
+      lead: 'Firefox ยังไม่รองรับการติดตั้งเว็บเป็นแอป แต่ใช้งานผ่านหน้าเว็บได้ครบทุกอย่างครับ',
+      steps: [
+        'กดปุ่ม <b>ข้ามไปเข้าใช้งานบนเว็บเลย</b> ด้านล่างสุด ใช้ได้เหมือนกันทุกอย่าง',
+        'อยากได้ไอคอนบนหน้าจอ ให้เปิดลิงก์นี้ด้วย <b>Chrome</b> หรือ <b>Edge</b> แทน'
+      ],
+      note: ''
+    };
+  }
+  function planDone() {
+    return {
+      dev: 'ติดตั้งไว้แล้ว',
+      title: 'ติดตั้งเรียบร้อยแล้ว',
+      lead: 'ตอนนี้คุณกำลังเปิดจากแอปที่ติดตั้งไว้อยู่แล้ว ไม่ต้องทำอะไรเพิ่มครับ',
+      steps: ['กด <b>ข้ามไปเข้าใช้งานบนเว็บเลย</b> ด้านล่างเพื่อเริ่มใช้งานได้เลย'],
+      note: ''
+    };
+  }
+
+  function pickPlan() {
+    if (manual === 'ios')     return planIos(false);
+    if (manual === 'android') return planAndroid(false);
+    if (manual === 'pc')      return planPc(false);
+
+    if (isStandalone())            return planDone();
+    if (isIos())                   return isSafari() ? planIos(true) : planIosWrong();
+    if (isAndroid())               return planAndroid(true);
+    if (isFirefox())               return planFirefox();
+    return planPc(true);
+  }
+
+  function paint() {
+    var p = pickPlan();
+    el('devTxt').textContent  = p.dev;
+    show(el('devTag'), !!p.dev);
+    el('stTitle').textContent = p.title;
+    el('stLead').textContent  = p.lead;
+    el('stSteps').innerHTML   = p.steps.map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    el('stNote').innerHTML    = p.note;
+    show(el('stNote'), !!p.note);
+  }
+
+  /* ---------- ปุ่มติดตั้งจริง ---------- */
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    show(el('btGo'), true);
+  });
+  window.addEventListener('appinstalled', function () {
+    deferredPrompt = null;
+    show(el('btGo'), false);
+    manual = null;
+    paint();
+  });
+
+  el('btGo').onclick = function () {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function () {
+      deferredPrompt = null;
+      show(el('btGo'), false);
+    });
+  };
+
+  /* ---------- คัดลอกลิงก์ ---------- */
+  el('btCopy').onclick = function () {
+    var btn = this;
+    var ok = function () {
+      btn.textContent = 'คัดลอกแล้ว ✓';
+      setTimeout(function () { btn.textContent = 'คัดลอกลิงก์เข้าใช้งาน'; }, 2000);
+    };
+    var fallback = function () {
+      var ta = document.createElement('textarea');
+      ta.value = APP_URL; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); ok(); } catch (err) { btn.textContent = APP_URL; }
+      document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(APP_URL).then(ok, fallback);
+    } else { fallback(); }
+  };
+
+  /* ---------- ปุ่มเลือกเครื่องเอง ---------- */
+  var picks = document.querySelectorAll('.pick button');
+  Array.prototype.forEach.call(picks, function (b) {
+    b.onclick = function () {
+      manual = b.getAttribute('data-d');
+      Array.prototype.forEach.call(picks, function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      paint();
+      el('stTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  });
+
+  /* ---------- เปิดค้างใน LINE / Facebook ---------- */
+  if (inApp() && !isStandalone()) {
+    el('warnApp').innerHTML =
+      '<b>ตอนนี้เปิดอยู่ในแอปอื่น (เช่น LINE) ซึ่งติดตั้งไม่ได้</b>\n' +
+      'กดปุ่ม ⋮ หรือ ⋯ ที่มุมจอ แล้วเลือก "เปิดในเบราว์เซอร์" ก่อน ' +
+      'หรือกดคัดลอกลิงก์ข้างล่างไปเปิดใน Chrome / Safari เองก็ได้ครับ';
+    show(el('warnApp'), true);
+  }
+
+  // ลงทะเบียน service worker — ต้องมี เบราว์เซอร์ถึงจะยอมเสนอให้ติดตั้ง
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+
+  paint();
+})();
+</script>
+
+</body>
+</html>

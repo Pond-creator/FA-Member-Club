@@ -13,7 +13,7 @@
  * เวลาแก้ไฟล์ในโฟลเดอร์ web/ ให้ขยับเลข VERSION ขึ้น 1 ด้วย
  */
 
-var VERSION = 'fa-v26';
+var VERSION = 'fa-v27';
 var SHELL   = VERSION + '-shell';
 var FONTS   = VERSION + '-fonts';
 
@@ -22,6 +22,7 @@ var SHELL_FILES = [
   './',
   './index.html',
   './admin.html',
+  './install.html',
   './assets/style.css',
   './assets/api.js',
   './assets/app.js',
