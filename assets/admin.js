@@ -92,14 +92,19 @@
       .then(function () { F.busy(false); });
   }
 
-  function paintEventOptions() {
+  /** รายการกิจกรรมที่เปิดอยู่ ในรูป <option> — ใช้ร่วมกันทุกดรอปดาวน์ */
+  function eventOptionsHtml() {
     var open = events.filter(function (e) { return e.is_open; });
-    var html = open.length
+    return open.length
       ? open.map(function (e) {
           return '<option value="' + esc(e.event_id) + '">' +
                  esc(e.event_name) + ' (' + esc(e.event_id) + ')</option>';
         }).join('')
       : '<option value="">— ยังไม่มีกิจกรรมที่เปิด —</option>';
+  }
+
+  function paintEventOptions() {
+    var html = eventOptionsHtml();
 
     el('selEv').innerHTML = html;
     el('selNewEv').innerHTML = html;      // ช่องแนบผลงานตอนเพิ่มสมาชิกใหม่ ใช้รายการเดียวกัน
@@ -870,6 +875,25 @@
       el('oneDetail').innerHTML =
         '<div class="card card--inner">' + head +
           '<div class="one__info">' + info + '</div>' +
+
+          '<h3 class="one__h3">แก้ไขข้อมูล</h3>' +
+          '<label for="inOneName">ชื่อ-นามสกุล</label>' +
+          '<input id="inOneName" type="text" value="' + esc(m.name) + '">' +
+          '<label for="inOnePhone">เบอร์โทร (ใช้เข้าระบบ)</label>' +
+          '<input id="inOnePhone" type="tel" inputmode="numeric" maxlength="10"' +
+            ' placeholder="0812345678" value="' + esc(m.phone || '') + '">' +
+          '<div class="btn-row">' +
+            '<button class="btn btn--sm" id="btOneSave">บันทึกข้อมูล</button>' +
+          '</div>' +
+          '<div id="msOneEdit" class="note hide"></div>' +
+
+          '<h3 class="one__h3">แนบผลงานให้คนนี้</h3>' +
+          '<label for="selOneEv">กิจกรรม</label>' +
+          '<select id="selOneEv">' + eventOptionsHtml() + '</select>' +
+          '<label for="fileOne">ไฟล์ผลงาน (เลือกได้หลายไฟล์)</label>' +
+          '<input id="fileOne" type="file" accept="image/jpeg,image/png" multiple>' +
+          '<div id="msOneUp" class="note hide"></div>' +
+
           '<h3 class="one__h3">เปลี่ยนระดับสมาชิก</h3>' +
           '<div class="btn-row">' +
             '<select id="selTier" style="flex:1;min-width:140px">' +
@@ -888,6 +912,100 @@
             '<button class="btn btn--plain btn--sm" id="btOneClose">ปิด</button>' +
           '</div>' +
         '</div>';
+
+      // ---- บันทึกชื่อ / เบอร์ ----
+      el('btOneSave').onclick = function () {
+        var name  = el('inOneName').value.trim();
+        var phone = el('inOnePhone').value.replace(/[^0-9]/g, '');
+        var oldPhone = String(m.phone || '');
+        say(el('msOneEdit'), '', '');
+
+        if (!name) { say(el('msOneEdit'), 'err', 'ใส่ชื่อ-นามสกุลก่อนนะครับ'); return; }
+        if (phone && !/^0[0-9]{9}$/.test(phone)) {
+          say(el('msOneEdit'), 'err', 'เบอร์ต้องเป็นเลข 10 หลัก เริ่มด้วย 0'); return;
+        }
+
+        var nameChanged  = name !== String(m.name || '');
+        var phoneChanged = phone !== oldPhone && phone !== '';
+        if (!nameChanged && !phoneChanged) {
+          say(el('msOneEdit'), 'ok', 'ข้อมูลเหมือนเดิม ไม่ต้องบันทึก'); return;
+        }
+
+        // เปลี่ยนเบอร์ = ล้างรหัสเดิมทิ้ง ต้องถามก่อนเสมอ ไม่ใช่แค่แก้ตัวเลขเฉยๆ
+        var confirmPhone = (phoneChanged && oldPhone)
+          ? ask({
+              title: 'เปลี่ยนเบอร์ของ ' + m.name + '?',
+              body:  'จาก ' + oldPhone + ' เป็น ' + phone,
+              note:  'รหัสผ่านเดิมจะใช้ไม่ได้ และเครื่องที่ค้างล็อกอินอยู่จะหลุด — ' +
+                     'เจ้าตัวต้องไปตั้งรหัสใหม่เองที่หน้าเข้าสู่ระบบ',
+              yes:   'เปลี่ยนเบอร์',
+              danger: true
+            })
+          : Promise.resolve(true);
+
+        confirmPhone.then(function (yn) {
+          if (!yn) return;
+          F.busy(true, ['กำลังบันทึก...']);
+
+          var chain = Promise.resolve();
+          var msgs  = [];
+          if (nameChanged) {
+            chain = chain.then(function () {
+              return F.auth('adminSetName', { member_id: m.member_id, name: name })
+                .then(function (r) { msgs.push(r.msg); });
+            });
+          }
+          if (phoneChanged) {
+            chain = chain.then(function () {
+              return F.auth('adminSetPhone', { member_id: m.member_id, phone: phone })
+                .then(function (r) { msgs.push(r.msg); });
+            });
+          }
+
+          return chain.then(function () {
+            say(el('msOne'), 'ok', msgs.join('\n'));
+            openOne(m.member_id);          // วาดใหม่ให้ข้อมูลบนหัวตรงกับที่เพิ่งแก้
+          }).catch(function (err) {
+            say(el('msOneEdit'), 'err', err.message);
+          }).then(function () { F.busy(false); });
+        });
+      };
+
+      // ---- แนบผลงานให้คนนี้ ----
+      el('fileOne').onchange = function () {
+        var files   = Array.prototype.slice.call(el('fileOne').files || []);
+        var eventId = el('selOneEv').value;
+        say(el('msOneUp'), '', '');
+        if (!files.length) return;
+        if (!eventId) { say(el('msOneUp'), 'err', 'ยังไม่มีกิจกรรมที่เปิดอยู่'); return; }
+
+        var done = 0, fail = 0;
+        var chain = Promise.resolve();
+        files.forEach(function (file, idx) {
+          chain = chain.then(function () {
+            F.busy(true, ['กำลังอัปโหลด ' + (idx + 1) + '/' + files.length + '...']);
+            return F.shrink(file, 1600).then(function (img) {
+              return F.auth('adminUploadFile', {
+                event_id:  eventId,
+                member_id: m.member_id,
+                data:      img.data,
+                mimeType:  img.mimeType
+              });
+            }).then(function () { done++; }).catch(function () { fail++; });
+          });
+        });
+
+        chain.then(function () {
+          el('fileOne').value = '';
+          F.busy(false);
+          if (fail) {
+            say(el('msOneUp'), 'err', 'สำเร็จ ' + done + ' ไฟล์ · ไม่สำเร็จ ' + fail + ' ไฟล์');
+          } else {
+            say(el('msOne'), 'ok', 'แนบผลงานให้ ' + m.name + ' แล้ว ' + done + ' ไฟล์');
+            openOne(m.member_id);          // โหลดใหม่ให้เห็นรูปที่เพิ่งแนบ
+          }
+        });
+      };
 
       el('btSetTier').onclick = function () {
         var t = el('selTier').value;
