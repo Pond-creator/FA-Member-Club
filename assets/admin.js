@@ -624,18 +624,35 @@
    * แถวป้ายใต้ชื่อ : จำนวนใบประกาศ + รหัสกิจกรรม + ถ้วยถ้ามีชื่อในแกลลอรี่
    * หลังบ้านรุ่นเก่าไม่ส่ง certs มา -> คืนค่าว่าง ไม่พัง
    */
+  /** แปลงรหัสกิจกรรมเป็นชื่อเต็ม — ยังไม่ได้โหลดรายชื่อก็คืนรหัสไปตามเดิม */
+  function evName(id) {
+    var key = String(id || '').trim();
+    for (var i = 0; i < (events || []).length; i++) {
+      if (String(events[i].event_id).trim() === key) {
+        return String(events[i].event_name || key);
+      }
+    }
+    return key;
+  }
+
   function memTags(m) {
     var out = [];
 
     if (m.cert_n) {
+      var lines = [];
       var evs = (m.certs || []).map(function (c) {
-        return '<span class="mtag mtag--ev">' + esc(c[0]) + (c[1] > 1 ? '\u00d7' + c[1] : '') + '</span>';
+        var nm  = evName(c[0]);
+        var tip = nm + (nm === String(c[0]) ? '' : ' (' + c[0] + ')') + ' — ' + c[1] + ' ใบ';
+        lines.push(tip);
+        return '<span class="mtag mtag--ev" title="' + esc(tip) + '">' +
+               esc(c[0]) + (c[1] > 1 ? '\u00d7' + c[1] : '') + '</span>';
       }).join('');
-      out.push('<span class="mtag mtag--cert">ใบประกาศ ' + m.cert_n + '</span>' + evs);
+      out.push('<span class="mtag mtag--cert" title="' + esc(lines.join(' \u00b7 ')) + '">' +
+               'ใบประกาศ ' + m.cert_n + '</span>' + evs);
     }
 
     if (m.gal_n) {
-      out.push('<span class="mtag mtag--cup" title="มีชื่อแสดงใน Folio Art Gallery">' +
+      out.push('<span class="mtag mtag--cup" title="มีชื่ออยู่ใต้ภาพใน Folio Art Gallery ' + m.gal_n + ' ภาพ">' +
                '\ud83c\udfc6 ' + m.gal_n + '</span>');
     }
 
