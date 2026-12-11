@@ -359,6 +359,22 @@
       el('askNote').innerHTML    = opt.note || '';
       show(el('askNote'), !!opt.note);
 
+      // โหมดตัวเลือก : กดปุ่มไหน = ได้ค่านั้นกลับไปทันที
+      var pick = el('askPick');
+      show(pick, !!(opt.pick && opt.pick.length));
+      show(el('askYes'), !(opt.pick && opt.pick.length));
+      if (opt.pick && opt.pick.length) {
+        pick.innerHTML = opt.pick.map(function (c) {
+          return '<button class="pickbtn' + (c.on ? ' is-on' : '') + '" data-v="' + esc(c.v) + '">' +
+            '<b>' + esc(c.label) + '</b>' +
+            (c.hint ? '<span>' + esc(c.hint) + '</span>' : '') +
+          '</button>';
+        }).join('');
+        pick.querySelectorAll('[data-v]').forEach(function (b) {
+          b.onclick = function () { close(b.dataset.v); };
+        });
+      }
+
       show(el('askField'), !!opt.input);
       if (opt.input) {
         el('askLabel').textContent = opt.input.label || '';
@@ -598,6 +614,39 @@
     });
   }
 
+  /**
+   * แถวป้ายใต้ชื่อ : จำนวนใบประกาศ + รหัสกิจกรรม + ถ้วยถ้ามีชื่อในแกลลอรี่
+   * หลังบ้านรุ่นเก่าไม่ส่ง certs มา -> คืนค่าว่าง ไม่พัง
+   */
+  function memTags(m) {
+    var out = [];
+
+    if (m.cert_n) {
+      var evs = (m.certs || []).map(function (c) {
+        return '<span class="mtag mtag--ev">' + esc(c[0]) + (c[1] > 1 ? '\u00d7' + c[1] : '') + '</span>';
+      }).join('');
+      out.push('<span class="mtag mtag--cert">ใบประกาศ ' + m.cert_n + '</span>' + evs);
+    }
+
+    if (m.gal_n) {
+      out.push('<span class="mtag mtag--cup" title="มีชื่อแสดงใน Folio Art Gallery">' +
+               '\ud83c\udfc6 ' + m.gal_n + '</span>');
+    }
+
+    return out.length ? '<div class="row__tags">' + out.join('') + '</div>' : '';
+  }
+
+  /** ช่องเปลี่ยนระดับท้ายแถว — เลือกแล้วบันทึกทันที ไม่ต้องกดปุ่มซ้ำ */
+  function tierSelect(m) {
+    var cur = m.tier || TIERS[0];
+    return '<select class="tiersel" data-tier="' + esc(m.member_id) +
+           '" data-cur="' + esc(cur) + '" title="เปลี่ยนระดับสมาชิก">' +
+      TIERS.map(function (t) {
+        return '<option value="' + esc(t) + '"' + (t === cur ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('') +
+    '</select>';
+  }
+
   function doMemQuery(keepMsg) {
     el('memList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
     if (keepMsg !== true) say(el('msMem'), '', '');
@@ -630,6 +679,11 @@
           var del = '<button class="linkx" data-del="' + esc(m.member_id) +
                     '" data-name="' + esc(m.name) + '" title="ลบออกจากระบบ">ลบ</button>';
 
+          // สิทธิ์เปลี่ยนไม่บ่อย -> ทำเป็นตัวหนังสือเล็กๆ ไม่ใช่ช่องเลือก จะได้ไม่กดพลาด
+          var role = '<button class="linkx" data-role="' + esc(m.member_id) +
+                     '" data-name="' + esc(m.name) + '" data-cur="' + esc(m.status || 'User') +
+                     '" title="เปลี่ยนสิทธิ์เข้าหลังบ้าน">สิทธิ์</button>';
+
           // ระงับ = ตัดทางเข้าแต่เก็บข้อมูลไว้ ใช้กับคนทำผิดกฎ · ลบ = เอาออกถาวร ใช้กับบัญชีที่ไม่ได้ใช้
           var off = '<button class="linkx' + (m.active === false ? ' linkx--on' : '') +
                     '" data-off="' + esc(m.member_id) + '" data-name="' + esc(m.name) +
@@ -641,8 +695,10 @@
               '<div class="row__title">' + esc(m.name) + ' ' + badge + '</div>' +
               '<div class="row__sub">' + esc(m.member_id) +
                 (m.phone ? ' · ' + esc(m.phone) : ' · ยังเข้าระบบไม่ได้') +
-                (m.status === 'Admin' ? ' · แอดมิน' : '') + '</div>' +
-            '</div>' + btn + off + del +
+                (m.status === 'Admin'   ? ' · แอดมิน' : '') +
+                (m.status === 'Support' ? ' · ผู้ดูแลเนื้อหา' : '') + '</div>' +
+              memTags(m) +
+            '</div>' + btn + tierSelect(m) + role + off + del +
           '</div>';
         }).join('');
 
@@ -652,6 +708,55 @@
           var k = b.dataset.only;
           memOnly = (k && k === memOnly) ? '' : k;
           doMemQuery(true);
+        };
+      });
+
+      // ---- เปลี่ยนระดับจากท้ายแถว : เลือกแล้วบันทึกทันที ----
+      el('memList').querySelectorAll('[data-tier]').forEach(function (sel) {
+        sel.onchange = function () {
+          var to = sel.value, from = sel.dataset.cur;
+          if (to === from) return;
+
+          sel.disabled = true;
+          F.auth('adminSetTier', { member_id: sel.dataset.tier, tier: to }).then(function (res) {
+            sel.dataset.cur = to;
+            say(el('msMem'), 'ok', res.msg);
+          }).catch(function (err) {
+            sel.value = from;               // บันทึกไม่สำเร็จ -> คืนค่าเดิม หน้าจะได้ไม่หลอกตา
+            say(el('msMem'), 'err', /ไม่รู้จักคำสั่ง/.test(err.message)
+              ? 'หลังบ้านยังไม่ได้อัปเดต — วาง Code.gs ใหม่แล้ว deploy ก่อนนะครับ' : err.message);
+          }).then(function () { sel.disabled = false; });
+        };
+      });
+
+      // ---- เปลี่ยนสิทธิ์ ----
+      el('memList').querySelectorAll('[data-role]').forEach(function (b) {
+        b.onclick = function () {
+          var cur = b.dataset.cur;
+          ask({
+            title: 'สิทธิ์ของ ' + b.dataset.name,
+            body:  'เลือกสิทธิ์ใหม่ได้เลย กดแล้วมีผลทันที',
+            note:  'ลดสิทธิ์คนที่กำลังเปิดหลังบ้านอยู่ เขาจะหลุดออกทันที ไม่ต้องรอ',
+            pick: [
+              { v: 'User',    label: 'สมาชิกทั่วไป',
+                hint: 'ดูข่าว แกลลอรี่ และใบประกาศของตัวเอง', on: cur === 'User' },
+              { v: 'Support', label: 'ผู้ดูแลเนื้อหา',
+                hint: 'เข้าหลังบ้านได้เฉพาะ ข่าวสาร + แกลลอรี่ · ไม่เห็นข้อมูลสมาชิก', on: cur === 'Support' },
+              { v: 'Admin',   label: 'แอดมิน',
+                hint: 'ทำได้ทุกอย่าง รวมถึงเห็นเบอร์โทรสมาชิกทุกคน', on: cur === 'Admin' }
+            ]
+          }).then(function (v) {
+            if (v === false || v === cur) return;
+
+            F.busy(true, ['กำลังเปลี่ยนสิทธิ์...']);
+            F.auth('adminSetStatus', { member_id: b.dataset.role, status: v }).then(function (res) {
+              say(el('msMem'), 'ok', res.msg);
+              doMemQuery(true);
+            }).catch(function (err) {
+              say(el('msMem'), 'err', /ไม่รู้จักคำสั่ง/.test(err.message)
+                ? 'หลังบ้านยังไม่ได้อัปเดต — วาง Code.gs ใหม่แล้ว deploy ก่อนนะครับ' : err.message);
+            }).then(function () { F.busy(false); });
+          });
         };
       });
 

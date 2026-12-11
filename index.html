@@ -101,14 +101,14 @@
   <section id="scApp" class="hide">
 
     <div class="tabs">
-      <button class="tab is-on" data-pane="paneNews">ข่าวสาร</button>
+      <button class="tab" data-pane="paneNews">ข่าวสาร</button>
       <button class="tab" data-pane="paneGal">Gallery</button>
       <button class="tab" data-pane="paneWork">ประกาศนียบัตร</button>
-      <button class="tab" data-pane="paneMe">โปรไฟล์</button>
+      <button class="tab is-on" data-pane="paneMe">โปรไฟล์</button>
     </div>
 
     <!-- ข่าวสาร — หน้าแรกที่เห็นหลังเข้าสู่ระบบ -->
-    <div id="paneNews">
+    <div id="paneNews" class="hide">
       <div id="newsList"></div>
     </div>
 
@@ -133,7 +133,8 @@
     </div>
 
     <!-- โปรไฟล์ -->
-    <div id="paneMe" class="hide">
+    <!-- หน้าแรกที่เห็นหลังเข้าสู่ระบบ — ข่าวกับใบประกาศโหลดรอไว้เบื้องหลังแล้ว กดแท็บก็เห็นทันที -->
+    <div id="paneMe">
       <div class="card" style="text-align:center">
         <div id="meRing" class="ring"><img id="mePic" class="avatar avatar--lg" alt=""></div>
         <h2 id="meName" class="card__title" style="margin-top:14px"></h2>

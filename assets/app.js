@@ -11,6 +11,14 @@
     SCREENS.forEach(function (s) { show(el(s), s === id); });
     show(el('waWho'), id === 'scApp');
     window.scrollTo(0, 0);
+
+    // แท็บที่เลือกอยู่อาจอยู่ขวาสุดของแถบ — เลื่อให้เห็นเต็มปุ่ม ไม่งั้นโดนขอบจอตัด
+    if (id === 'scApp') {
+      var on = document.querySelector('.tab.is-on');
+      if (on && on.scrollIntoView) {
+        try { on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+      }
+    }
   }
 
   // ---------------- กฎรหัสผ่าน ----------------
