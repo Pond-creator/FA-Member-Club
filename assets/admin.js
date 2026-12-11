@@ -49,6 +49,11 @@
       var first = document.querySelector('.tab[data-pane="paneNews"]');
       if (first) first.classList.add('is-on');
       show(el('paneNews'), true);
+      // โหลดรายชื่อกิจกรรมไว้เงียบๆ เพื่อเอาชื่อไปใส่ในตัวเลือกหัวข้อการประกวด
+      F.auth('adminEvents').then(function (r) {
+        events = r.events || [];
+        gaFillTopics();
+      }).catch(function () { /* ไม่ได้ก็พิมพ์หัวข้อเองได้ */ });
       loadNews();
       return;
     }
@@ -63,6 +68,7 @@
       events = r.events;
       paintEvents();
       paintEventOptions();
+      gaFillTopics();          // ชื่อกิจกรรมใช้เป็นหัวข้อการประกวดได้เลย
     }).catch(function (err) {
       el('evList').innerHTML = '<div class="note note--err">' + esc(err.message) + '</div>';
     });
@@ -1217,15 +1223,30 @@
     gaFillTopics();
   }
 
-  /** เติมรายชื่อหัวข้อที่เคยใช้ ลงในช่องเลือกอัตโนมัติ — พิมพ์ซ้ำจะได้ไม่พิมพ์ผิด */
+  /**
+   * รายการในช่องหัวข้อการประกวด = หัวข้อที่เคยใช้ในงานนี้ + ชื่อกิจกรรมทั้งหมด
+   * พิมพ์เองก็ได้ — รายการนี้เป็นแค่ตัวช่วย ไม่ได้บังคับ
+   * เอาชื่อกิจกรรมมาตั้ง -> ชื่อจะตรงกันกับฝั่งใบประกาศ จะจับคู่กันได้ง่ายในอนาคต
+   */
   function gaFillTopics() {
-    var seen = {}, out = [];
+    var seen = {}, mine = [], evs = [];
+
     gaPics.forEach(function (p) {
-      if (p.topic && !seen[p.topic]) { seen[p.topic] = 1; out.push(p.topic); }
+      if (p.topic && !seen[p.topic]) { seen[p.topic] = 1; mine.push(p.topic); }
     });
-    el('gaTopics').innerHTML = out.map(function (t) {
-      return '<option value="' + esc(t) + '"></option>';
-    }).join('');
+
+    (events || []).forEach(function (e) {
+      var n = String(e.event_name || '').trim();
+      if (n && !seen[n]) { seen[n] = 1; evs.push({ n: n, id: e.event_id }); }
+    });
+
+    el('gaTopics').innerHTML =
+      mine.map(function (t) {
+        return '<option value="' + esc(t) + '">\u0e43\u0e0a\u0e49\u0e2d\u0e22\u0e39\u0e48\u0e43\u0e19\u0e07\u0e32\u0e19\u0e19\u0e35\u0e49</option>';
+      }).join('') +
+      evs.map(function (e) {
+        return '<option value="' + esc(e.n) + '">\u0e01\u0e34\u0e08\u0e01\u0e23\u0e23\u0e21 ' + esc(e.id) + '</option>';
+      }).join('');
   }
 
   /** วาดรูปทั้งหมด แยกหัวข้อ · ลากสลับได้บนคอม · ปุ่ม ◀ ▶ สำหรับมือถือ */
