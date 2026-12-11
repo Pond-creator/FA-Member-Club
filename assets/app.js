@@ -240,6 +240,89 @@
     });
   }
 
+  // ---------------- Folio Art Gallery ----------------
+  var GALFLAT   = [];      // รูปแกลลอรี่ทุกใบเรียงต่อกัน ใช้เลื่อนดูซ้าย-ขวาตอนเปิดเต็มจอ
+  var galLoaded = false;   // โหลดแล้วไม่ต้องยิงซ้ำทุกครั้งที่สลับแท็บ
+
+  function paintGallery(list) {
+    var box = el('galList');
+    GALFLAT = [];
+
+    if (!list || !list.length) {
+      box.innerHTML = '<div class="card"><div class="empty">' +
+        'ยังไม่มีแกลลอรี่ครับ<br><span class="field-note">' +
+        'เมื่อมีงานประกวดใหม่ ภาพผลงานทั้งหมดจะมาขึ้นที่หน้านี้</span></div></div>';
+      return;
+    }
+
+    // sizes ต้องตรงกับความกว้างจริงใน CSS ไม่งั้นเบราว์เซอร์เลือกไฟล์ผิดขนาด
+    var sz = '(min-width: 700px) 210px, calc(50vw - 26px)';
+
+    box.innerHTML = list.map(function (g) {
+      var topics = g.topics.map(function (t) {
+        var cells = t.pics.map(function (p) {
+          var i = GALFLAT.length;
+          GALFLAT.push({ f: { file_id: p.file_id, url: '' }, event: g.name + ' · ' + t.topic });
+
+          var cap = '';
+          if (p.person || p.prize) {
+            cap = '<div class="gpic__cap">' +
+              (p.prize  ? '<span class="gpic__prize">' + esc(p.prize) + '</span>' : '') +
+              (p.person ? '<span class="gpic__who">'  + esc(p.person) + '</span>' : '') +
+            '</div>';
+          }
+
+          return '<figure class="gpic">' +
+            '<button class="gpic__btn" data-gzoom="' + i + '" aria-label="ดูรูปเต็มจอ">' +
+              '<img src="' + esc(driveImg(p.file_id, 600)) + '"' +
+                ' srcset="' + esc(driveSrcset(p.file_id)) + '"' +
+                ' sizes="' + sz + '"' +
+                ' alt="' + esc(p.person || t.topic) + '" loading="lazy">' +
+            '</button>' + cap +
+          '</figure>';
+        }).join('');
+
+        return '<div class="gtopic">' +
+          '<h3 class="gtopic__h">' + esc(t.topic) +
+            '<span class="gtopic__n">' + t.pics.length + ' ภาพ</span>' +
+          '</h3>' +
+          '<div class="gpics">' + cells + '</div>' +
+        '</div>';
+      }).join('');
+
+      return '<section class="card gal">' +
+        '<div class="gal__head">' +
+          '<h2 class="gal__title">' + esc(g.name) + '</h2>' +
+          '<div class="gal__meta">' +
+            (g.date ? esc(g.date) + ' · ' : '') +
+            g.topics.length + ' หัวข้อ · ' + g.count + ' ภาพ' +
+          '</div>' +
+        '</div>' +
+        (topics || '<div class="empty">ยังไม่มีภาพในแกลลอรี่นี้</div>') +
+      '</section>';
+    }).join('');
+
+    box.querySelectorAll('[data-gzoom]').forEach(function (b) {
+      b.onclick = function () { lbOpen(Number(b.dataset.gzoom), GALFLAT); };
+    });
+  }
+
+  /** โหลดแกลลอรี่ — ยิงตอนกดเข้าแท็บครั้งแรกเท่านั้น (รูปเยอะ ไม่เอามาพ่วงตอนล็อกอิน) */
+  function loadGallery(force) {
+    if (galLoaded && !force) return Promise.resolve();
+
+    var box = el('galList');
+    box.innerHTML = '<div class="empty">กำลังโหลดแกลลอรี่...</div>';
+    return F.auth('gallery').then(function (r) {
+      galLoaded = true;
+      paintGallery(r.gallery || []);
+    }).catch(function (err) {
+      // หลังบ้านยังไม่ได้ deploy รุ่นที่มีแกลลอรี่ -> ไม่ต้องขึ้น error ให้สมาชิกงง
+      if (String(err.message).indexOf('ไม่รู้จักคำสั่ง') >= 0) { galLoaded = true; paintGallery([]); return; }
+      box.innerHTML = '<div class="card"><div class="note note--err">' + esc(err.message) + '</div></div>';
+    });
+  }
+
   function loadWork() {
     var box = el('workList');
     box.innerHTML = '<div class="empty">กำลังโหลดประกาศนียบัตร...</div>';
@@ -520,6 +603,7 @@
     el('btOut').onclick = function () {
       F.setToken('');
       me = null;
+      galLoaded = false;              // คนถัดไปที่ล็อกอินจะได้ของใหม่ ไม่ใช่ของค้างจอ
       el('inUser').value = ''; el('inPass').value = '';
       screen('scLogin');
     };
@@ -529,9 +613,10 @@
         document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('is-on'); });
         t.classList.add('is-on');
         // วนทุกแท็บ ไม่เขียนทีละอัน -> เพิ่มแท็บใหม่แล้วไม่ลืมแก้ตรงนี้อีก
-        ['paneNews', 'paneWork', 'paneMe'].forEach(function (p) {
+        ['paneNews', 'paneGal', 'paneWork', 'paneMe'].forEach(function (p) {
           show(el(p), p === t.dataset.pane);
         });
+        if (t.dataset.pane === 'paneGal') loadGallery();   // โหลดตอนกดดูจริงเท่านั้น
         window.scrollTo(0, 0);
       };
     });

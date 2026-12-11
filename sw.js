@@ -13,7 +13,7 @@
  * เวลาแก้ไฟล์ในโฟลเดอร์ web/ ให้ขยับเลข VERSION ขึ้น 1 ด้วย
  */
 
-var VERSION = 'fa-v28';
+var VERSION = 'fa-v29';
 var SHELL   = VERSION + '-shell';
 var FONTS   = VERSION + '-fonts';
 

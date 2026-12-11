@@ -58,6 +58,7 @@
       <button class="tab" data-pane="paneUp">อัปโหลดให้สมาชิก</button>
       <button class="tab" data-pane="paneMem">สมาชิก</button>
       <button class="tab" data-pane="paneNews">ข่าวสาร</button>
+      <button class="tab" data-pane="paneGal">แกลลอรี่</button>
       <button class="tab" data-pane="paneStat">ภาพรวม</button>
     </div>
 
@@ -100,6 +101,58 @@
       <div class="card">
         <h2 class="card__title">ข่าวทั้งหมด</h2>
         <div id="nwList"></div>
+      </div>
+    </div>
+
+    <!-- ---------- Folio Art Gallery ---------- -->
+    <div id="paneGal" class="hide">
+      <div class="card">
+        <h2 id="gaFormTitle" class="card__title">สร้างแกลลอรี่ใหม่</h2>
+        <p class="card__hint">1 แกลลอรี่ = งานประกวด 1 ครั้ง · ข้างในใส่ได้หลายหัวข้อการประกวด</p>
+
+        <label for="inGaName">ชื่อแกลลอรี่</label>
+        <input id="inGaName" type="text" placeholder="เช่น Folio Art Contest 2569">
+
+        <label for="inGaDate">วันที่ (ไม่ใส่ก็ได้ — ใช้เรียงงานล่าสุดขึ้นก่อน)</label>
+        <input id="inGaDate" type="text" inputmode="numeric" placeholder="เช่น 11/12/2569">
+
+        <div class="btn-row" style="margin-top:14px">
+          <label class="chk"><input id="ckGaShow" type="checkbox" checked> ให้สมาชิกเห็น</label>
+        </div>
+
+        <div class="btn-row">
+          <button id="btGaSave" class="btn">บันทึกแกลลอรี่</button>
+          <button id="btGaNew" class="btn btn--plain btn--sm hide">สร้างอันใหม่แทน</button>
+        </div>
+        <div id="msGa" class="note hide"></div>
+      </div>
+
+      <!-- เพิ่มรูป : ทำได้หลังจากมีแกลลอรี่แล้วเท่านั้น -->
+      <div id="gaPicBox" class="card hide">
+        <h2 class="card__title">เพิ่มภาพผู้ประกวด</h2>
+        <p class="card__hint">
+          พิมพ์หัวข้อการประกวดก่อน แล้วเลือกรูปได้ทีละหลายใบ ·
+          ชื่อผู้ประกวดกับรางวัลมาพิมพ์ใต้รูปทีหลังได้
+        </p>
+
+        <label for="inGaTopic">หัวข้อการประกวด</label>
+        <input id="inGaTopic" type="text" list="gaTopics" placeholder="เช่น ภาพวาดสีน้ำ ระดับประถม">
+        <datalist id="gaTopics"></datalist>
+        <p class="field-note" style="margin-top:6px">
+          พิมพ์ชื่อหัวข้อเดิมซ้ำ = รูปจะไปต่อท้ายหัวข้อนั้น · พิมพ์ชื่อใหม่ = สร้างหัวข้อใหม่
+        </p>
+
+        <label for="fileGa" style="margin-top:14px">เลือกรูป (เลือกหลายใบได้)</label>
+        <input id="fileGa" type="file" accept="image/jpeg,image/png" multiple>
+        <div id="msGaPic" class="note hide"></div>
+
+        <div id="gaPics" style="margin-top:16px"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card__title">แกลลอรี่ทั้งหมด</h2>
+        <p class="card__hint">เรียงงานล่าสุดขึ้นก่อน เหมือนที่สมาชิกเห็น</p>
+        <div id="gaList"></div>
       </div>
     </div>
 
@@ -178,6 +231,7 @@
         <select id="selNewRole">
           <option value="User">สมาชิก (User)</option>
           <option value="Admin">แอดมิน (Admin)</option>
+          <option value="Support">ผู้ดูแลเนื้อหา (ข่าว+แกลลอรี่)</option>
         </select>
 
         <!-- แนบผลงานไปพร้อมกันเลย — คนมาสมัครพร้อมส่งงานในคราวเดียว จะได้ไม่ต้องไปอีกแท็บ -->

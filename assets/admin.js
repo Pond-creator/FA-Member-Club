@@ -15,21 +15,44 @@
 
     F.busy(true, ['กำลังตรวจสอบ...']);
     F.call('login', { user: u, pass: p }).then(function (r) {
-      if (r.member.status !== 'Admin') throw new Error('บัญชีนี้ไม่ใช่แอดมิน');
+      if (r.member.status !== 'Admin' && r.member.status !== 'Support') {
+        throw new Error('บัญชีนี้ไม่มีสิทธิ์เข้าหน้านี้');
+      }
       if (r.needSetup || r.needNewPass) {
         throw new Error('บัญชีนี้ยังต้องตั้งค่าครั้งแรก กรุณาทำที่หน้าสมาชิกก่อน');
       }
       F.setToken(r.token);
       el('inPass').value = '';
-      enter();
+      enter(r.member.status);
     }).catch(function (err) {
       say(el('msGate'), 'err', err.message);
     }).then(function () { F.busy(false); });
   }
 
-  function enter() {
+  /**
+   * เข้าหน้าหลังบ้าน
+   * Support = ผู้ดูแลเนื้อหา -> เห็นแค่ ข่าวสาร กับ แกลลอรี่
+   * ส่วนข้อมูลสมาชิก/กิจกรรม หลังบ้านก็กันอีกชั้น ไม่ได้กันแค่หน้าเว็บ
+   */
+  function enter(status) {
     show(el('scGate'), false);
     show(el('scAdmin'), true);
+
+    if (String(status || '').trim() === 'Support') {
+      var okPane = { paneNews: 1, paneGal: 1 };
+      document.querySelectorAll('.tab').forEach(function (t) {
+        show(t, !!okPane[t.dataset.pane]);
+        t.classList.remove('is-on');
+      });
+      ['paneEv', 'paneUp', 'paneMem', 'paneStat'].forEach(function (p) { show(el(p), false); });
+
+      var first = document.querySelector('.tab[data-pane="paneNews"]');
+      if (first) first.classList.add('is-on');
+      show(el('paneNews'), true);
+      loadNews();
+      return;
+    }
+
     loadEvents();
   }
 
@@ -1034,6 +1057,376 @@
     });
   }
 
+  // ---------------- Folio Art Gallery ----------------
+  var gaEditId = '';     // แกลลอรี่ที่กำลังแก้อยู่
+  var gaCache  = [];     // รายการแกลลอรี่ล่าสุดที่โหลดมา
+  var gaPics   = [];     // รูปของแกลลอรี่ที่กำลังแก้ เรียงตามลำดับจริง
+  var gaDragId = '';     // รูปที่กำลังลากอยู่
+
+  function gaReset() {
+    gaEditId = '';
+    gaPics   = [];
+    el('gaFormTitle').textContent = 'สร้างแกลลอรี่ใหม่';
+    el('inGaName').value = '';
+    el('inGaDate').value = '';
+    el('ckGaShow').checked = true;
+    el('inGaTopic').value = '';
+    el('fileGa').value = '';
+    el('gaPics').innerHTML = '';
+    show(el('gaPicBox'), false);
+    show(el('btGaNew'), false);
+    say(el('msGaPic'), '', '');
+  }
+
+  /** เข้าโหมดแก้ไขแกลลอรี่ที่เลือก */
+  function gaEdit(g) {
+    gaEditId = g.ga_id;
+    el('gaFormTitle').textContent = 'แก้ไขแกลลอรี่ ' + g.ga_id;
+    el('inGaName').value = g.name;
+    el('inGaDate').value = g.date || '';
+    el('ckGaShow').checked = g.show !== false;
+    show(el('btGaNew'), true);
+    show(el('gaPicBox'), true);
+    gaSetPics(g);
+    say(el('msGa'), '', '');
+    el('gaFormTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /** แบนรูปทุกหัวข้อให้เป็นแถวเดียว ตามลำดับจริงที่หลังบ้านส่งมา */
+  function gaSetPics(g) {
+    gaPics = [];
+    (g.topics || []).forEach(function (t) {
+      t.pics.forEach(function (p) {
+        gaPics.push({ pic_id: p.pic_id, topic: t.topic, file_id: p.file_id,
+                      person: p.person || '', prize: p.prize || '' });
+      });
+    });
+    gaPaintPics();
+    gaFillTopics();
+  }
+
+  /** เติมรายชื่อหัวข้อที่เคยใช้ ลงในช่องเลือกอัตโนมัติ — พิมพ์ซ้ำจะได้ไม่พิมพ์ผิด */
+  function gaFillTopics() {
+    var seen = {}, out = [];
+    gaPics.forEach(function (p) {
+      if (p.topic && !seen[p.topic]) { seen[p.topic] = 1; out.push(p.topic); }
+    });
+    el('gaTopics').innerHTML = out.map(function (t) {
+      return '<option value="' + esc(t) + '"></option>';
+    }).join('');
+  }
+
+  /** วาดรูปทั้งหมด แยกหัวข้อ · ลากสลับได้บนคอม · ปุ่ม ◀ ▶ สำหรับมือถือ */
+  function gaPaintPics() {
+    var box = el('gaPics');
+    if (!gaPics.length) {
+      box.innerHTML = '<div class="empty">ยังไม่มีภาพ — เลือกรูปข้างบนได้เลย</div>';
+      return;
+    }
+
+    // จัดกลุ่มตามหัวข้อ โดยคงลำดับเดิมไว้
+    var seen = {}, groups = [];
+    gaPics.forEach(function (p, i) {
+      p._i = i;
+      if (!seen[p.topic]) { seen[p.topic] = { topic: p.topic, pics: [] }; groups.push(seen[p.topic]); }
+      seen[p.topic].pics.push(p);
+    });
+
+    box.innerHTML = groups.map(function (gr) {
+      var cells = gr.pics.map(function (p, k) {
+        return '<div class="gcell" draggable="true" data-pic="' + esc(p.pic_id) + '">' +
+          '<span class="gcell__no">' + (k + 1) + '</span>' +
+          '<button class="gcell__x" data-gadel="' + esc(p.pic_id) + '" title="ลบรูปนี้">&times;</button>' +
+          '<img src="' + esc(nwImg(p.file_id, 400)) + '" alt="" loading="lazy" draggable="false">' +
+          '<div class="gcell__in">' +
+            '<input type="text" data-fld="person" data-pic="' + esc(p.pic_id) + '"' +
+              ' value="' + esc(p.person) + '" placeholder="ชื่อผู้ประกวด">' +
+            '<input type="text" data-fld="prize" data-pic="' + esc(p.pic_id) + '"' +
+              ' value="' + esc(p.prize) + '" placeholder="รางวัล (ถ้ามี)">' +
+            '<div class="gcell__mv">' +
+              '<button data-gamv="up" data-pic="' + esc(p.pic_id) + '"' +
+                (k === 0 ? ' disabled' : '') + ' title="เลื่อนขึ้นก่อน">&#9664;</button>' +
+              '<button data-gamv="down" data-pic="' + esc(p.pic_id) + '"' +
+                (k === gr.pics.length - 1 ? ' disabled' : '') + ' title="เลื่อนไปหลัง">&#9654;</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+
+      return '<div class="gtopic">' +
+        '<h3 class="gtopic__h">' + esc(gr.topic) +
+          '<span class="gtopic__n">' + gr.pics.length + ' ภาพ</span>' +
+        '</h3>' +
+        '<div class="gadmin">' + cells + '</div>' +
+      '</div>';
+    }).join('');
+
+    gaBindPics();
+  }
+
+  function gaIndexOf(pid) {
+    for (var i = 0; i < gaPics.length; i++) if (gaPics[i].pic_id === pid) return i;
+    return -1;
+  }
+
+  function gaBindPics() {
+    var box = el('gaPics');
+
+    // ---- ลบรูป ----
+    box.querySelectorAll('[data-gadel]').forEach(function (b) {
+      b.onclick = function () {
+        ask({ title: 'ลบภาพนี้?', body: 'รูปจะถูกย้ายไปถังขยะใน Drive',
+              yes: 'ลบภาพ', danger: true }).then(function (yn) {
+          if (!yn) return;
+          F.busy(true, ['กำลังลบภาพ...']);
+          F.auth('adminGalleryPicDel', { pic_id: b.dataset.gadel }).then(function (r) {
+            var i = gaIndexOf(b.dataset.gadel);
+            if (i >= 0) gaPics.splice(i, 1);
+            gaPaintPics();
+            gaFillTopics();
+            say(el('msGaPic'), 'ok', r.msg);
+            loadGalleries(true);
+          }).catch(function (err) {
+            say(el('msGaPic'), 'err', err.message);
+          }).then(function () { F.busy(false); });
+        });
+      };
+    });
+
+    // ---- แก้ชื่อผู้ประกวด / รางวัล : บันทึกตอนคลิกออกจากช่อง ----
+    box.querySelectorAll('[data-fld]').forEach(function (inp) {
+      inp.onblur = function () {
+        var i = gaIndexOf(inp.dataset.pic);
+        if (i < 0) return;
+        var fld = inp.dataset.fld, val = inp.value.trim();
+        if (gaPics[i][fld] === val) return;              // ไม่เปลี่ยน ไม่ต้องยิง
+        gaPics[i][fld] = val;
+
+        F.auth('adminGalleryPicSave', {
+          pic_id: gaPics[i].pic_id,
+          person: gaPics[i].person,
+          prize:  gaPics[i].prize
+        }).then(function () {
+          say(el('msGaPic'), 'ok', 'บันทึกข้อมูลใต้ภาพแล้ว');
+          loadGalleries(true);
+        }).catch(function (err) {
+          say(el('msGaPic'), 'err', err.message);
+        });
+      };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') inp.blur(); };
+    });
+
+    // ---- ปุ่มเลื่อนลำดับ (ใช้ได้ทุกเครื่อง รวมมือถือ) ----
+    box.querySelectorAll('[data-gamv]').forEach(function (b) {
+      b.onclick = function () {
+        var i = gaIndexOf(b.dataset.pic);
+        if (i < 0) return;
+        var dir = b.dataset.gamv === 'up' ? -1 : 1;
+
+        // สลับกับรูปถัดไปที่อยู่ "หัวข้อเดียวกัน" เท่านั้น ไม่ข้ามหัวข้อ
+        var j = i + dir;
+        if (j < 0 || j >= gaPics.length) return;
+        if (gaPics[j].topic !== gaPics[i].topic) return;
+
+        var tmp = gaPics[i]; gaPics[i] = gaPics[j]; gaPics[j] = tmp;
+        gaPaintPics();
+        gaSaveOrder();
+      };
+    });
+
+    // ---- ลากสลับ (คอม) ----
+    box.querySelectorAll('.gcell').forEach(function (c) {
+      c.ondragstart = function (e) {
+        gaDragId = c.dataset.pic;
+        c.classList.add('is-drag');
+        try { e.dataTransfer.setData('text/plain', gaDragId); } catch (err) {}
+        e.dataTransfer.effectAllowed = 'move';
+      };
+      c.ondragend = function () {
+        gaDragId = '';
+        box.querySelectorAll('.gcell').forEach(function (x) {
+          x.classList.remove('is-drag'); x.classList.remove('is-over');
+        });
+      };
+      c.ondragover = function (e) {
+        if (!gaDragId || gaDragId === c.dataset.pic) return;
+        e.preventDefault();
+        c.classList.add('is-over');
+      };
+      c.ondragleave = function () { c.classList.remove('is-over'); };
+      c.ondrop = function (e) {
+        e.preventDefault();
+        c.classList.remove('is-over');
+        if (!gaDragId || gaDragId === c.dataset.pic) return;
+
+        var from = gaIndexOf(gaDragId), to = gaIndexOf(c.dataset.pic);
+        if (from < 0 || to < 0) return;
+
+        // ลากข้ามหัวข้อ = ย้ายหมวดให้ด้วย ไม่ใช่แค่สลับตำแหน่ง
+        var moveTopic = gaPics[from].topic !== gaPics[to].topic;
+        var newTopic  = gaPics[to].topic;
+
+        var item = gaPics.splice(from, 1)[0];
+        gaPics.splice(gaIndexOf(c.dataset.pic) + (from < to ? 1 : 0), 0, item);
+
+        if (moveTopic) {
+          item.topic = newTopic;
+          F.auth('adminGalleryPicSave', {
+            pic_id: item.pic_id, topic: newTopic,
+            person: item.person, prize: item.prize
+          }).catch(function (err) { say(el('msGaPic'), 'err', err.message); });
+        }
+
+        gaPaintPics();
+        gaSaveOrder();
+      };
+    });
+  }
+
+  /** ส่งลำดับทั้งแกลลอรี่ไปบันทึก — ยิงครั้งเดียวจบ ไม่ยิงทีละรูป */
+  function gaSaveOrder() {
+    if (!gaEditId || !gaPics.length) return;
+    F.auth('adminGalleryOrder', {
+      ga_id: gaEditId,
+      ids:   JSON.stringify(gaPics.map(function (p) { return p.pic_id; }))
+    }).then(function () {
+      say(el('msGaPic'), 'ok', 'จัดลำดับใหม่แล้ว');
+      loadGalleries(true);
+    }).catch(function (err) {
+      say(el('msGaPic'), 'err', err.message);
+    });
+  }
+
+  function doGaSave() {
+    var name = el('inGaName').value.trim();
+    say(el('msGa'), '', '');
+    if (!name) { say(el('msGa'), 'err', 'ใส่ชื่อแกลลอรี่ก่อนนะครับ'); return; }
+
+    F.busy(true, ['กำลังบันทึก...']);
+    F.auth('adminGallerySave', {
+      ga_id: gaEditId,
+      name:  name,
+      date:  el('inGaDate').value.trim(),
+      show:  el('ckGaShow').checked ? 'TRUE' : 'FALSE'
+    }).then(function (r) {
+      say(el('msGa'), 'ok', r.msg);
+      // สร้างใหม่ -> เข้าโหมดแก้ไขต่อทันที จะได้ใส่รูปได้เลย
+      if (!gaEditId) {
+        gaEditId = r.ga_id;
+        gaPics   = [];
+        el('gaFormTitle').textContent = 'แก้ไขแกลลอรี่ ' + r.ga_id;
+        show(el('btGaNew'), true);
+        show(el('gaPicBox'), true);
+        gaPaintPics();
+      }
+      loadGalleries(true);
+    }).catch(function (err) {
+      say(el('msGa'), 'err', err.message);
+    }).then(function () { F.busy(false); });
+  }
+
+  function doGaUpload() {
+    var files = Array.prototype.slice.call(el('fileGa').files || []);
+    var topic = el('inGaTopic').value.trim();
+    say(el('msGaPic'), '', '');
+
+    if (!gaEditId) { say(el('msGaPic'), 'err', 'บันทึกแกลลอรี่ก่อนแล้วค่อยใส่รูปนะครับ'); el('fileGa').value = ''; return; }
+    if (!topic)    { say(el('msGaPic'), 'err', 'พิมพ์หัวข้อการประกวดก่อนนะครับ'); el('fileGa').value = ''; return; }
+    if (!files.length) return;
+
+    var done = 0, fail = [];
+    F.busy(true, ['กำลังอัปโหลด 1/' + files.length + '...']);
+
+    // ทีละไฟล์ ไม่ยิงพร้อมกัน — ลำดับรูปจะได้ตรงกับที่เลือกมา
+    var chain = Promise.resolve();
+    files.forEach(function (file, idx) {
+      chain = chain.then(function () {
+        F.busy(true, ['กำลังอัปโหลด ' + (idx + 1) + '/' + files.length + '...']);
+        return F.shrink(file, 2000).then(function (img) {
+          return F.auth('adminGalleryUpload', {
+            ga_id:    gaEditId,
+            topic:    topic,
+            data:     img.data,
+            mimeType: img.mimeType
+          });
+        }).then(function (r) {
+          done++;
+          gaPics.push({ pic_id: r.pic_id, topic: topic, file_id: r.file_id, person: '', prize: '' });
+        }).catch(function (err) {
+          fail.push(file.name + ' : ' + err.message);
+        });
+      });
+    });
+
+    chain.then(function () {
+      el('fileGa').value = '';
+      gaPaintPics();
+      gaFillTopics();
+      if (fail.length) say(el('msGaPic'), 'err', 'สำเร็จ ' + done + ' ภาพ · ไม่สำเร็จ ' + fail.length + ' ภาพ\n' + fail.join('\n'));
+      else             say(el('msGaPic'), 'ok', 'เพิ่มภาพเรียบร้อย ' + done + ' ภาพ ในหัวข้อ "' + topic + '"');
+      loadGalleries(true);
+      F.busy(false);
+    });
+  }
+
+  /** keepForm = true -> ไม่ล้างฟอร์ม (ใช้ตอนโหลดรายการใหม่หลังบันทึก) */
+  function loadGalleries(keepForm) {
+    if (!keepForm) gaReset();
+    el('gaList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
+
+    return F.auth('adminGalleryList').then(function (r) {
+      gaCache = r.gallery || [];
+      if (!gaCache.length) { el('gaList').innerHTML = '<div class="empty">ยังไม่มีแกลลอรี่</div>'; return; }
+
+      el('gaList').innerHTML = gaCache.map(function (g) {
+        return '<div class="gaitem">' +
+          '<div class="gaitem__name">' + esc(g.name) +
+            (g.show === false ? ' <span class="badge badge--off">ซ่อนอยู่</span>' : '') +
+            '<div class="gaitem__meta">' + esc(g.ga_id) +
+              (g.date ? ' · ' + esc(g.date) : '') +
+              ' · ' + g.topics.length + ' หัวข้อ · ' + g.count + ' ภาพ</div>' +
+          '</div>' +
+          '<button class="btn btn--ghost btn--sm" data-gaedit="' + esc(g.ga_id) + '">จัดการ</button>' +
+          '<button class="linkx" data-gadelall="' + esc(g.ga_id) +
+            '" data-name="' + esc(g.name) + '" data-n="' + g.count + '">ลบ</button>' +
+        '</div>';
+      }).join('');
+
+      el('gaList').querySelectorAll('[data-gaedit]').forEach(function (b) {
+        b.onclick = function () {
+          for (var i = 0; i < gaCache.length; i++) {
+            if (gaCache[i].ga_id === b.dataset.gaedit) { gaEdit(gaCache[i]); return; }
+          }
+        };
+      });
+
+      el('gaList').querySelectorAll('[data-gadelall]').forEach(function (b) {
+        b.onclick = function () {
+          ask({
+            title:  'ลบแกลลอรี่ "' + b.dataset.name + '"?',
+            body:   'ภาพทั้งหมด ' + b.dataset.n + ' ใบในแกลลอรี่นี้จะถูกย้ายไปถังขยะใน Drive ด้วย',
+            note:   'ถ้าแค่ไม่อยากให้สมาชิกเห็น ให้กดจัดการแล้วเอาติ๊ก "ให้สมาชิกเห็น" ออกแทน',
+            yes:    'ลบแกลลอรี่',
+            danger: true
+          }).then(function (yn) {
+            if (!yn) return;
+            F.busy(true, ['กำลังลบแกลลอรี่...']);
+            F.auth('adminGalleryDelete', { ga_id: b.dataset.gadelall }).then(function (r) {
+              if (gaEditId === b.dataset.gadelall) gaReset();
+              loadGalleries(true);
+              say(el('msGa'), 'ok', r.msg);
+            }).catch(function (err) {
+              say(el('msGa'), 'err', err.message);
+            }).then(function () { F.busy(false); });
+          });
+        };
+      });
+
+    }).catch(function (err) {
+      el('gaList').innerHTML = '<div class="note note--err">' + esc(err.message) + '</div>';
+    });
+  }
+
   // ---------------- ผูกปุ่ม ----------------
   function bind() {
     el('btLogin').onclick = doLogin;
@@ -1048,6 +1441,9 @@
     el('btNwSave').onclick   = doNwSave;
     el('btNwNew').onclick    = function () { nwReset(); say(el('msNw'), '', ''); };
     el('fileNw').onchange    = doNwUpload;
+    el('btGaSave').onclick   = doGaSave;
+    el('btGaNew').onclick    = function () { gaReset(); say(el('msGa'), '', ''); };
+    el('fileGa').onchange    = doGaUpload;
     el('btFindOne').onclick  = doFindOne;
     el('inFindOne').onkeydown = function (e) { if (e.key === 'Enter') doFindOne(); };
     el('inMemQ').onkeydown  = function (e) { if (e.key === 'Enter') doMemQuery(); };
@@ -1060,11 +1456,12 @@
       t.onclick = function () {
         document.querySelectorAll('.tab').forEach(function (x) { x.classList.remove('is-on'); });
         t.classList.add('is-on');
-        ['paneEv', 'paneUp', 'paneMem', 'paneNews', 'paneStat'].forEach(function (p) {
+        ['paneEv', 'paneUp', 'paneMem', 'paneNews', 'paneGal', 'paneStat'].forEach(function (p) {
           show(el(p), p === t.dataset.pane);
         });
         if (t.dataset.pane === 'paneStat') loadStats();
         if (t.dataset.pane === 'paneNews' && !el('nwList').innerHTML) loadNews();
+        if (t.dataset.pane === 'paneGal'  && !el('gaList').innerHTML) loadGalleries();
         if (t.dataset.pane === 'paneMem' && !el('memList').innerHTML) doMemQuery();
         window.scrollTo(0, 0);
       };
@@ -1077,8 +1474,10 @@
 
     F.busy(true, ['กำลังตรวจสิทธิ์...']);
     F.auth('me').then(function (r) {
-      if (r.member.status !== 'Admin') throw new Error('ไม่ใช่แอดมิน');
-      enter();
+      if (r.member.status !== 'Admin' && r.member.status !== 'Support') {
+        throw new Error('ไม่มีสิทธิ์');
+      }
+      enter(r.member.status);
     }).catch(function () {
       show(el('scGate'), true);
     }).then(function () { F.busy(false); });

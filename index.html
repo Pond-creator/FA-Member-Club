@@ -102,6 +102,7 @@
 
     <div class="tabs">
       <button class="tab is-on" data-pane="paneNews">ข่าวสาร</button>
+      <button class="tab" data-pane="paneGal">Gallery</button>
       <button class="tab" data-pane="paneWork">ประกาศนียบัตร</button>
       <button class="tab" data-pane="paneMe">โปรไฟล์</button>
     </div>
@@ -109,6 +110,16 @@
     <!-- ข่าวสาร — หน้าแรกที่เห็นหลังเข้าสู่ระบบ -->
     <div id="paneNews">
       <div id="newsList"></div>
+    </div>
+
+    <!-- Folio Art Gallery — ภาพงานประกวด โหลดตอนกดเข้าแท็บครั้งแรก (รูปเยอะ ไม่เอามาพ่วงตอนล็อกอิน) -->
+    <div id="paneGal" class="hide">
+      <div class="card card--tight" style="margin-top:16px">
+        <p class="field-note" style="margin:0">
+          <b>Folio Art Gallery</b> — รวมภาพผลงานจากงานประกวด งานล่าสุดอยู่บนสุด กดที่รูปเพื่อดูเต็มจอ
+        </p>
+      </div>
+      <div id="galList"></div>
     </div>
 
     <!-- ผลงาน -->
