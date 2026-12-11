@@ -1216,7 +1216,9 @@
     (g.topics || []).forEach(function (t) {
       t.pics.forEach(function (p) {
         gaPics.push({ pic_id: p.pic_id, topic: t.topic, file_id: p.file_id,
-                      person: p.person || '', prize: p.prize || '' });
+                      person: p.person || '', prize: p.prize || '',
+                      caption: p.caption || '', rank: Number(p.rank) || 0,
+                      ord: Number(p.ord) || 0 });
       });
     });
     gaPaintPics();
@@ -1276,6 +1278,11 @@
               ' value="' + esc(p.person) + '" placeholder="ชื่อผู้ประกวด">' +
             '<input type="text" data-fld="prize" data-pic="' + esc(p.pic_id) + '"' +
               ' value="' + esc(p.prize) + '" placeholder="รางวัล (ถ้ามี)">' +
+            '<input type="number" class="gcell__rank" data-fld="rank" min="1" max="999"' +
+              ' data-pic="' + esc(p.pic_id) + '"' +
+              ' value="' + esc(p.rank ? String(p.rank) : '') + '" placeholder="อันดับ (ถ้ามี)">' +
+            '<textarea data-fld="caption" data-pic="' + esc(p.pic_id) + '" rows="2"' +
+              ' placeholder="คำบรรยาย (ถ้ามี)">' + esc(p.caption || '') + '</textarea>' +
             '<div class="gcell__mv">' +
               '<button data-gamv="up" data-pic="' + esc(p.pic_id) + '"' +
                 (k === 0 ? ' disabled' : '') + ' title="เลื่อนขึ้นก่อน">&#9664;</button>' +
@@ -1286,9 +1293,11 @@
         '</div>';
       }).join('');
 
-      return '<div class="gtopic">' +
+      return '<div class="gtopic" data-topic="' + esc(gr.topic) + '">' +
         '<h3 class="gtopic__h">' + esc(gr.topic) +
           '<span class="gtopic__n">' + gr.pics.length + ' ภาพ</span>' +
+          '<button class="gtopic__sort" data-gasort="' + esc(gr.topic) + '"' +
+            ' title="จัดรูปใหม่ตามเลขอันดับที่กรอกไว้">เรียงตามอันดับ</button>' +
         '</h3>' +
         '<div class="gadmin">' + cells + '</div>' +
       '</div>';
@@ -1304,6 +1313,41 @@
 
   function gaBindPics() {
     var box = el('gaPics');
+
+    // ---- เรียงรูปใหม่ตามเลขอันดับที่กรอกไว้ (เฉพาะหัวข้อนั้น) ----
+    box.querySelectorAll('[data-gasort]').forEach(function (b) {
+      b.onclick = function () {
+        var tp = b.dataset.gasort;
+        var inTopic = gaPics.filter(function (p) { return (p.topic || '') === tp; });
+        var noRank  = inTopic.filter(function (p) { return !p.rank; }).length;
+        if (inTopic.length < 2) {
+          say(el('msGaPic'), 'err', 'หัวข้อนี้มีรูปเดียว ไม่ต้องเรียง');
+          return;
+        }
+        if (noRank === inTopic.length) {
+          say(el('msGaPic'), 'err', 'ยังไม่ได้ใส่เลขอันดับในหัวข้อนี้');
+          return;
+        }
+
+        // เรียงเฉพาะรูปในหัวข้อนี้ — ที่ไม่ใส่เลขไปต่อท้าย หัวข้ออื่นไม่ขยับ
+        var sorted = inTopic.slice().sort(function (x, y) {
+          var a = x.rank || 9999, c = y.rank || 9999;
+          return a !== c ? a - c : (x.ord || 0) - (y.ord || 0);
+        });
+
+        var slots = gaPics.map(function (p, i) {
+          return (p.topic || '') === tp ? i : -1;
+        }).filter(function (i) { return i >= 0; });
+
+        slots.forEach(function (slot, k) { gaPics[slot] = sorted[k]; });
+
+        gaPaintPics();
+        gaBindPics();
+        gaSaveOrder();
+        say(el('msGaPic'), 'ok', 'เรียงใหม่ตามอันดับแล้ว' +
+          (noRank ? ' · รูปที่ไม่ได้ใส่เลข ' + noRank + ' รูปไปต่อท้าย' : ''));
+      };
+    });
 
     // ---- ลบรูป ----
     box.querySelectorAll('[data-gadel]').forEach(function (b) {
@@ -1336,9 +1380,11 @@
         gaPics[i][fld] = val;
 
         F.auth('adminGalleryPicSave', {
-          pic_id: gaPics[i].pic_id,
-          person: gaPics[i].person,
-          prize:  gaPics[i].prize
+          pic_id:  gaPics[i].pic_id,
+          person:  gaPics[i].person,
+          prize:   gaPics[i].prize,
+          caption: gaPics[i].caption || '',
+          rank:    gaPics[i].rank || ''
         }).then(function () {
           say(el('msGaPic'), 'ok', 'บันทึกข้อมูลใต้ภาพแล้ว');
           loadGalleries(true);

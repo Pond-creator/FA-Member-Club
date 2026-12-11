@@ -277,13 +277,27 @@
       var topics = g.topics.map(function (t) {
         var cells = t.pics.map(function (p) {
           var i = GALFLAT.length;
-          GALFLAT.push({ f: { file_id: p.file_id, url: '' }, event: g.name + ' · ' + t.topic });
+          GALFLAT.push({
+            f: { file_id: p.file_id, url: '' },
+            event: g.name + ' · ' + t.topic +
+                   (p.person ? ' · ' + p.person : '') +
+                   (p.caption ? '\n' + p.caption : '')
+          });
+
+          var medal = '';
+          if (p.rank) {
+            var mk = p.rank === 1 ? '\ud83e\udd47' : p.rank === 2 ? '\ud83e\udd48'
+                   : p.rank === 3 ? '\ud83e\udd49' : '';
+            medal = '<span class="gpic__rank' + (mk ? ' gpic__rank--top' : '') + '">' +
+                      (mk || '#' + p.rank) + '</span>';
+          }
 
           var cap = '';
-          if (p.person || p.prize) {
+          if (p.person || p.prize || p.caption) {
             cap = '<div class="gpic__cap">' +
-              (p.prize  ? '<span class="gpic__prize">' + esc(p.prize) + '</span>' : '') +
-              (p.person ? '<span class="gpic__who">'  + esc(p.person) + '</span>' : '') +
+              (p.prize   ? '<span class="gpic__prize">' + esc(p.prize) + '</span>' : '') +
+              (p.person  ? '<span class="gpic__who">'  + esc(p.person) + '</span>' : '') +
+              (p.caption ? '<p class="gpic__note">'    + esc(p.caption) + '</p>' : '') +
             '</div>';
           }
 
@@ -293,7 +307,7 @@
                 ' srcset="' + esc(driveSrcset(p.file_id)) + '"' +
                 ' sizes="' + sz + '"' +
                 ' alt="' + esc(p.person || t.topic) + '" loading="lazy">' +
-            '</button>' + cap +
+            '</button>' + medal + cap +
           '</figure>';
         }).join('');
 
