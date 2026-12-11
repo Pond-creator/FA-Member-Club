@@ -262,9 +262,10 @@
 
       <div class="card">
         <h2 class="card__title">สมาชิก</h2>
-        <p class="card__hint">สมาชิกเก่าที่ยังไม่มีเบอร์ → กด "ใส่เบอร์" แล้วเค้าไปตั้งรหัสเองได้เลย · ลืมรหัส → กด "เปิดให้ตั้งรหัสใหม่"</p>
+        <p class="card__hint" id="memHintAdmin">สมาชิกเก่าที่ยังไม่มีเบอร์ → กด "ใส่เบอร์" แล้วเค้าไปตั้งรหัสเองได้เลย · ลืมรหัส → กด "เปิดให้ตั้งรหัสใหม่"</p>
+        <p class="card__hint hide" id="memHintView">ดูได้อย่างเดียว — ชื่อ รหัสสมาชิก ระดับ และรางวัล · เบอร์โทรเป็นข้อมูลส่วนบุคคล จึงไม่แสดง</p>
 
-        <label for="inMemQ">ค้นหา (ชื่อ / เบอร์ / รหัสสมาชิก)</label>
+        <label for="inMemQ" id="memQLabel">ค้นหา (ชื่อ / เบอร์ / รหัสสมาชิก)</label>
         <input id="inMemQ" type="text" placeholder="เว้นว่างเพื่อดู 40 คนแรก">
         <div class="btn-row" style="margin-top:10px">
           <button id="btMemQ" class="btn btn--ghost btn--sm">ค้นหา</button>

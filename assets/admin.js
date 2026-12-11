@@ -39,12 +39,18 @@
     show(el('scAdmin'), true);
 
     if (String(status || '').trim() === 'Support') {
-      var okPane = { paneNews: 1, paneGal: 1 };
+      var okPane = { paneNews: 1, paneGal: 1, paneMem: 1 };
       document.querySelectorAll('.tab').forEach(function (t) {
         show(t, !!okPane[t.dataset.pane]);
         t.classList.remove('is-on');
       });
       ['paneEv', 'paneUp', 'paneMem', 'paneStat'].forEach(function (p) { show(el(p), false); });
+      // ดูสมาชิกได้อย่างเดียว — ซ่อนกล่องเพิ่มสมาชิกทิ้ง
+      var addCard = el('btAddMem') && el('btAddMem').closest('.card');
+      if (addCard) show(addCard, false);
+      show(el('memHintAdmin'), false);
+      show(el('memHintView'), true);
+      if (el('memQLabel')) el('memQLabel').textContent = 'ค้นหา (ชื่อ / รหัสสมาชิก)';
 
       var first = document.querySelector('.tab[data-pane="paneNews"]');
       if (first) first.classList.add('is-on');
@@ -676,9 +682,21 @@
 
     F.auth('adminMembers', { q: el('inMemQ').value.trim(), limit: 40, only: memOnly }).then(function (r) {
       // ถึงไม่เจอใครก็ยังต้องโชว์แถบสรุป ไม่งั้นกดล้างตัวกรองไม่ได้ ต้องรีโหลดหน้าอย่างเดียว
-      el('memList').innerHTML = memSummary(r) +
+      el('memList').innerHTML = (r.readonly ? '' : memSummary(r)) +
         (!r.members.length ? '<div class="empty">ไม่พบสมาชิก</div>' : '') +
         r.members.map(function (m) {
+          // โหมดดูอย่างเดียว (ผู้ดูแลเนื้อหา) — ไม่มีปุ่ม ไม่มีเบอร์
+          if (r.readonly) {
+            return '<div class="row">' +
+              '<div class="row__main">' +
+                '<div class="row__title">' + esc(m.name) + '</div>' +
+                '<div class="row__sub">' + esc(m.member_id) +
+                  (m.tier ? ' · ' + esc(m.tier) : '') + '</div>' +
+                memTags(m) +
+              '</div>' +
+            '</div>';
+          }
+
           var badge, btn;
           if (m.active === false) {
             // โดนระงับ -> ไม่ต้องโชว์ปุ่มจัดการรหัส เหลือแค่ทางคืนสิทธิ์
