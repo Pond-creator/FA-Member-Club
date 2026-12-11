@@ -87,9 +87,16 @@
     el('meRing').setAttribute('data-tier', tier);
 
     var role = el('meRole');
-    role.textContent = me.status === 'Admin' ? 'แอดมิน' : 'สมาชิก';
-    role.className = 'badge' + (me.status === 'Admin' ? '' : ' badge--ok');
-    show(el('lnAdmin'), me.status === 'Admin');
+    var ROLE_TH = { Admin: 'แอดมิน', Support: 'ผู้ดูแลเนื้อหา' };
+    role.textContent = ROLE_TH[me.status] || 'สมาชิก';
+    role.className = 'badge' + (ROLE_TH[me.status] ? '' : ' badge--ok');
+    // ผู้ดูแลเนื้อหา (Support) ก็ต้องเข้าหลังบ้านได้ แต่เข้าได้แค่ ข่าวสาร + แกลลอรี่
+    var staff = me.status === 'Admin' || me.status === 'Support';
+    show(el('lnAdmin'), staff);
+    if (staff) {
+      el('lnAdmin').textContent = me.status === 'Support'
+        ? 'ไปหน้าจัดการเนื้อหา' : 'ไปหน้าแอดมิน';
+    }
   }
 
   // ---------------- ผลงานของฉัน ----------------
