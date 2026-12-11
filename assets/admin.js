@@ -312,6 +312,7 @@
         (fail ? '\nแนบผลงานสำเร็จ ' + done + ' ไฟล์ · ไม่สำเร็จ ' + fail +
                 ' ไฟล์ — ไปแนบเพิ่มได้ที่แท็บ "อัปโหลดให้สมาชิก"'
               : '\nแนบผลงานให้แล้ว ' + done + ' ไฟล์'));
+      memOff = 0;
       doMemQuery();
     });
   }
@@ -423,6 +424,8 @@
   }
 
   var memOnly = '';          // ป้ายสถานะที่กดกรองอยู่ ('' = ดูทุกคน)
+  var memOff  = 0;           // หน้าที่กำลังดู — ข้ามคนแรกไปกี่คน
+  var MEM_PER = 40;          // กี่คนต่อหน้า
 
   // ================= ข่าวสาร =================
   var nwEditId = '';      // '' = กำลังลงข่าวใหม่ · มีค่า = กำลังแก้ข่าวนี้อยู่
@@ -676,11 +679,32 @@
     '</select>';
   }
 
+  /** แถบเปลี่ยนหน้า — โชว์เฉพาะตอนที่มีมากกว่าหนึ่งหน้า */
+  function memPager(r) {
+    var per   = Number(r.limit) || MEM_PER;
+    var off   = Number(r.offset) || 0;
+    var found = Number(r.matched) || 0;
+    if (found <= per) return '';
+
+    var pages = Math.ceil(found / per);
+    var cur   = Math.floor(off / per) + 1;
+
+    return '<div class="pager">' +
+      '<button class="pager__b" data-mempage="' + Math.max(0, off - per) + '"' +
+        (off <= 0 ? ' disabled' : '') + '>◀ ก่อนหน้า</button>' +
+      '<span class="pager__n">หน้า ' + cur + ' / ' + pages + '</span>' +
+      '<button class="pager__b" data-mempage="' + (off + per) + '"' +
+        (off + per >= found ? ' disabled' : '') + '>ถัดไป ▶</button>' +
+    '</div>';
+  }
+
   function doMemQuery(keepMsg) {
     el('memList').innerHTML = '<div class="empty">กำลังโหลด...</div>';
     if (keepMsg !== true) say(el('msMem'), '', '');
 
-    F.auth('adminMembers', { q: el('inMemQ').value.trim(), limit: 40, only: memOnly }).then(function (r) {
+    F.auth('adminMembers', {
+      q: el('inMemQ').value.trim(), limit: MEM_PER, offset: memOff, only: memOnly
+    }).then(function (r) {
       // ถึงไม่เจอใครก็ยังต้องโชว์แถบสรุป ไม่งั้นกดล้างตัวกรองไม่ได้ ต้องรีโหลดหน้าอย่างเดียว
       el('memList').innerHTML = (r.readonly ? '' : memSummary(r)) +
         (!r.members.length ? '<div class="empty">ไม่พบสมาชิก</div>' : '') +
@@ -741,13 +765,23 @@
               memTags(m) +
             '</div>' + btn + tierSelect(m) + role + off + del +
           '</div>';
-        }).join('');
+        }).join('') + memPager(r);
+
+      // ---- เปลี่ยนหน้า ----
+      el('memList').querySelectorAll('[data-mempage]').forEach(function (b) {
+        b.onclick = function () {
+          memOff = Math.max(0, Number(b.dataset.mempage) || 0);
+          doMemQuery(true);
+          el('memList').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        };
+      });
 
       // ---- กดป้ายสถานะเพื่อกรอง (กดป้ายเดิมซ้ำ = ล้างตัวกรอง) ----
       el('memList').querySelectorAll('[data-only]').forEach(function (b) {
         b.onclick = function () {
           var k = b.dataset.only;
           memOnly = (k && k === memOnly) ? '' : k;
+          memOff  = 0;                       // เปลี่ยนตัวกรองแล้วเริ่มนับหน้าใหม่
           doMemQuery(true);
         };
       });

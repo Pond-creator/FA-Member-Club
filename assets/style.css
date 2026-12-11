@@ -1074,3 +1074,30 @@ textarea { min-height: 72px; resize: vertical; }
   cursor: pointer;
 }
 .gtopic__sort:hover { border-color: var(--gold, #a98b45); color: var(--gold, #a98b45); }
+
+/* แถบเปลี่ยนหน้ารายชื่อสมาชิก */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, #e3dcd2);
+}
+.pager__b {
+  padding: 8px 16px;
+  border: 1px solid var(--line, #e3dcd2);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink-2, #5c554c);
+  font: inherit;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.pager__b:hover:not(:disabled) {
+  border-color: var(--gold, #a98b45);
+  color: var(--gold, #a98b45);
+}
+.pager__b:disabled { opacity: .38; cursor: default; }
+.pager__n { font-size: 13px; color: var(--ink-3, #6b6257); }
