@@ -1057,6 +1057,13 @@
     });
   }
 
+  /** วันนี้ในรูปแบบ วว/ดด/ปปปป พ.ศ. — ใช้เติมให้ล่วงหน้าในฟอร์ม */
+  function todayTH() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + (d.getFullYear() + 543);
+  }
+
   // ---------------- Folio Art Gallery ----------------
   var gaEditId = '';     // แกลลอรี่ที่กำลังแก้อยู่
   var gaCache  = [];     // รายการแกลลอรี่ล่าสุดที่โหลดมา
@@ -1068,7 +1075,7 @@
     gaPics   = [];
     el('gaFormTitle').textContent = 'สร้างแกลลอรี่ใหม่';
     el('inGaName').value = '';
-    el('inGaDate').value = '';
+    el('inGaDate').value = todayTH();    // กันลืมใส่ แล้วงานใหม่ตกไปอยู่ล่างสุด
     el('ckGaShow').checked = true;
     el('inGaTopic').value = '';
     el('fileGa').value = '';
