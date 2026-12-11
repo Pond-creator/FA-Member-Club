@@ -1,7 +1,7 @@
 {
   "name": "FA Member Club",
   "short_name": "FA Member",
-  "description": "ระบบสมาชิก FA — ดูและดาวน์โหลดผลงานกิจกรรมของคุณ",
+  "description": "ระบบสมาชิก FA — ดูและดาวน์โหลดประกาศนียบัตรของคุณ",
   "lang": "th",
   "dir": "ltr",
   "start_url": "./index.html",

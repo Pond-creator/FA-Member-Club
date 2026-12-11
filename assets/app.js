@@ -191,8 +191,8 @@
 
     if (!events || !events.length) {
       box.innerHTML = '<div class="card"><div class="empty">' +
-        'ยังไม่มีผลงานในระบบครับ<br><span class="field-note">' +
-        'เมื่อแอดมินอัปโหลดรูปกิจกรรมให้คุณ จะขึ้นที่หน้านี้</span></div></div>';
+        'ยังไม่มีประกาศนียบัตรในระบบครับ<br><span class="field-note">' +
+        'เมื่อแอดมินอัปโหลดประกาศนียบัตรให้คุณ จะขึ้นที่หน้านี้</span></div></div>';
       return;
     }
 
@@ -216,7 +216,7 @@
     box.innerHTML =
       '<div class="card">' +
         '<div class="event__head">' +
-          '<span class="event__name">ผลงานทั้งหมด</span>' +
+          '<span class="event__name">ประกาศนียบัตรทั้งหมด</span>' +
           '<span class="event__meta">' + cells.length + ' ไฟล์ จาก ' + sorted.length + ' กิจกรรม</span>' +
           '<span class="event__meta">เรียงกิจกรรมล่าสุดก่อน</span>' +
         '</div>' +
@@ -242,7 +242,7 @@
 
   function loadWork() {
     var box = el('workList');
-    box.innerHTML = '<div class="empty">กำลังโหลดผลงาน...</div>';
+    box.innerHTML = '<div class="empty">กำลังโหลดประกาศนียบัตร...</div>';
     return F.auth('myFiles').then(function (r) {
       paintWork(r.events);
     }).catch(function (err) {
@@ -722,7 +722,7 @@
 
     // มี token อยู่แล้ว -> เข้าใช้งานต่อได้เลยไม่ต้อง login ซ้ำ
     // ใช้ bootstrap เพื่อขอข้อมูลตัวเอง + รายการผลงาน ในรอบเดียว
-    F.busy(true, ['กำลังเข้าสู่ระบบ...', 'กำลังโหลดผลงาน...']);
+    F.busy(true, ['กำลังเข้าสู่ระบบ...', 'กำลังโหลดประกาศนียบัตร...']);
     F.auth('bootstrap').catch(function (err) {
       // ถ้าหลังบ้านยังไม่ได้ deploy รุ่นใหม่ ให้ถอยไปใช้วิธีเดิม 2 รอบ ไม่ให้เว็บพัง
       if (String(err.message).indexOf('ไม่รู้จักคำสั่ง') < 0) throw err;
