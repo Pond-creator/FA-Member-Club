@@ -94,6 +94,7 @@
         '<button class="btn btn--plain btn--sm" data-rename="' + esc(e.event_id) + '">แก้ชื่อ</button>' +
         '<button class="btn btn--plain btn--sm" data-toggle="' + esc(e.event_id) + '">' +
           (e.is_open ? 'ปิด' : 'เปิด') + '</button>' +
+        '<button class="btn btn--plain btn--sm btn--danger" data-evdel="' + esc(e.event_id) + '">ลบ</button>' +
       '</div>';
     }).join('');
 
@@ -102,6 +103,9 @@
         var e = findEvent(b.dataset.toggle);
         updateEvent({ event_id: e.event_id, is_open: !e.is_open });
       };
+    });
+    el('evList').querySelectorAll('[data-evdel]').forEach(function (b) {
+      b.onclick = function () { askDeleteEvent(findEvent(b.dataset.evdel)); };
     });
     el('evList').querySelectorAll('[data-rename]').forEach(function (b) {
       b.onclick = function () {
@@ -112,6 +116,51 @@
         }
       };
     });
+  }
+
+  /**
+   * ลบกิจกรรม — ถามซ้ำอีกชั้นถ้ายังมีใบประกาศอยู่ เพราะใบประกาศจะหายไปด้วย
+   */
+  function askDeleteEvent(e) {
+    if (!e) return;
+    ask({
+      title:  'ลบกิจกรรม "' + e.event_name + '" ?',
+      body:   'ลบแล้วเอาคืนไม่ได้ ถ้าจะใช้อีกต้องสร้างใหม่',
+      note:   'ถ้ากิจกรรมนี้มีใบประกาศของสมาชิกอยู่ ระบบจะถามซ้ำอีกครั้งก่อน',
+      yes:    'ลบกิจกรรม',
+      danger: true
+    }).then(function (yn) {
+      if (!yn) return;
+      return sendDeleteEvent(e, false).catch(function (err) {
+        var m = String(err.message || '');
+        if (m.indexOf('NEEDFORCE:') < 0) { say(el('msEv'), 'err', m); return; }
+
+        // ยังมีใบประกาศผูกอยู่ — ถามชั้นที่สอง พร้อมบอกจำนวนที่จะหายไปด้วย
+        var n = m.split('NEEDFORCE:')[1];
+        return ask({
+          title:  'กิจกรรมนี้มีใบประกาศอยู่ ' + n + ' ไฟล์',
+          body:   'ถ้าลบกิจกรรม ใบประกาศเหล่านี้จะหายจากโปรไฟล์ของสมาชิกด้วย',
+          note:   'ไฟล์จะถูกย้ายไปถังขยะใน Drive กู้คืนได้ภายใน 30 วัน',
+          yes:    'ลบทั้งกิจกรรมและไฟล์',
+          danger: true
+        }).then(function (yn2) {
+          if (!yn2) return;
+          return sendDeleteEvent(e, true)
+            .catch(function (e2) { say(el('msEv'), 'err', e2.message); });
+        });
+      });
+    });
+  }
+
+  function sendDeleteEvent(e, force) {
+    F.busy(true, ['กำลังลบ...']);
+    return F.auth('adminDeleteEvent', { event_id: e.event_id, force: force ? 1 : 0 })
+      .then(function (r) {
+        say(el('msEv'), 'ok', r.msg);
+        return loadEvents();
+      })
+      .then(function () { F.busy(false); },
+            function (err) { F.busy(false); throw err; });
   }
 
   function findEvent(id) {
