@@ -279,6 +279,7 @@
           var i = GALFLAT.length;
           GALFLAT.push({
             f: { file_id: p.file_id, url: '' },
+            dl: p.dl === true,
             event: g.name + ' · ' + t.topic +
                    (p.person ? ' · ' + p.person : '') +
                    (p.caption ? '\n' + p.caption : '')
@@ -426,7 +427,13 @@
     lbAt = i;
     var it = lbList[i];
     el('lbInfo').textContent = it.event + '  ·  รูปที่ ' + (i + 1) + ' จาก ' + lbList.length;
-    el('lbDl').href = F.dlUrl(it.f.file_id, it.f.url);
+
+    // ปุ่มบันทึก : รูปในแกลลอรี่โหลดได้เฉพาะเจ้าของผลงานกับแอดมิน
+    // รูปข่าวสารและใบประกาศของตัวเอง ไม่มีธง dl — โหลดได้เหมือนเดิม
+    var canDl = (it.dl === undefined) || it.dl === true;
+    show(el('lbDl'), canDl);
+    if (canDl) el('lbDl').href = F.dlUrl(it.f.file_id, it.f.url);
+    else       el('lbDl').removeAttribute('href');
     el('lbPrev').disabled = (i === 0);
     el('lbNext').disabled = (i === lbList.length - 1);
     show(el('lb'), true);
